@@ -11,8 +11,8 @@ android {
         applicationId = "com.vstretch.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2900
-        versionName = "2.9.0"
+        versionCode = 3000
+        versionName = "3.0.0"
         // App không có mã native -> chạy thuần trên arm64-v8a; filter để chắc chắn không lẫn ABI khác
         ndk { abiFilters += listOf("arm64-v8a") }
     }

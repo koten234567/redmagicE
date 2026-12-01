@@ -58,6 +58,8 @@ import com.vstretch.app.motion.NumberRoll
 import com.vstretch.app.motion.PageHost
 import com.vstretch.app.motion.ToastHost
 import com.vstretch.app.motion.ToastType
+import com.vstretch.app.audio.AudioPage
+import com.vstretch.app.audio.AudioStudio
 import rikka.shizuku.Shizuku
 import java.util.Locale
 import kotlin.math.max
@@ -104,6 +106,9 @@ class MainActivity : Activity() {
     private var page = 0
     private var sheetSpec: SheetSpec? = null
 
+    /** Gaming Audio Studio (trang thứ 6). UI chỉ quan sát AudioStudio; mọi thao tác gọi lại AudioStudio. */
+    private val audio by lazy { AudioPage(this) { toast(it) } }
+
     private val ui = Handler(Looper.getMainLooper())
     private val buildRun = Runnable { doBuild() }
     private val loadTimeout = Runnable { if (dev == null) { devLoadFailed = true; buildUi() } }
@@ -118,6 +123,7 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
         uiPrefs = UiPrefs(this)
         MotionPreferences.refresh(this)
+        AudioStudio.listener = { runOnUiThread { if (page == 5) buildUi() } }
         setupEdgeToEdge()
         Shizuku.addBinderReceivedListenerSticky(binderL)
         Shizuku.addBinderDeadListener(deadL)
@@ -130,6 +136,7 @@ class MainActivity : Activity() {
         super.onResume()
         MotionPreferences.refresh(this)
         glow?.setRunning(page == 0)
+        AudioStudio.visible(this, page == 5)
         // Cửa sổ nổi bật/tắt -> cập nhật giao diện đúng 1 lần (thay cho hẹn giờ)
         FloatingService.onState = { runOnUiThread { buildUi() } }
         Shizu.ensureBound(); reload()
@@ -138,12 +145,15 @@ class MainActivity : Activity() {
     override fun onPause() {
         FloatingService.onState = null
         glow?.setRunning(false)          // dừng ambient khi app ở nền
+        AudioStudio.visible(this, false)  // hủy đăng ký receiver DTS khi ra nền
         super.onPause()
     }
 
     override fun onDestroy() {
         ui.removeCallbacks(loadTimeout)
         ui.removeCallbacks(buildRun)
+        AudioStudio.listener = null        // tránh giữ tham chiếu Activity
+        AudioStudio.visible(this, false)
         sheet?.cancelAnimations()
         palette?.cancelAnimations()
         Shizuku.removeBinderReceivedListener(binderL)
@@ -284,7 +294,8 @@ class MainActivity : Activity() {
         PageDef("Kéo dãn", R.drawable.ic_nav_stretch),
         PageDef("Game", R.drawable.ic_nav_game),
         PageDef("Công cụ", R.drawable.ic_nav_tools),
-        PageDef("Thiết bị", R.drawable.ic_nav_device)
+        PageDef("Thiết bị", R.drawable.ic_nav_device),
+        PageDef("Âm thanh", R.drawable.ic_nav_audio)
     )
 
     /** Dựng khung (và khi đổi cấu hình): sidebar (tablet) hoặc thanh dưới (điện thoại), vùng trang, dock, sheet, palette, toast. */
@@ -403,6 +414,7 @@ class MainActivity : Activity() {
         val cards = fillPage(i, h)
         pageHost?.show(sv, dir)
         glow?.setRunning(i == 0)
+        AudioStudio.visible(this, i == 5)      // giữ receiver DTS chỉ khi trang Âm thanh hiển thị
         if (MotionMemory.visitedPages.add(i)) MotionPresets.stagger(cards)
     }
 
@@ -428,7 +440,8 @@ class MainActivity : Activity() {
             1 -> listOf(stretchCard(d), resetCard(d))
             2 -> listOf(gameCard())
             3 -> listOf(tileCard(), floatCard(), appearanceCard())
-            else -> listOf(deviceCard(d))
+            4 -> listOf(deviceCard(d))
+            else -> audio.cards()
         }
         h.removeAllViews()
         val ncol = columns()
@@ -725,6 +738,9 @@ class MainActivity : Activity() {
         out.add(Cmd("Lưu cài đặt hiện tại thành hồ sơ", "Hồ sơ nhanh", "luu ho so profile save", R.drawable.ic_check) { saveCurrent() })
         out.add(Cmd(if (FloatingService.running) "Tắt cửa sổ nổi" else "Bật cửa sổ nổi", "Công cụ", "cua so noi floating overlay", R.drawable.ic_nav_tools) { toggleFloat() })
         out.add(Cmd("Mở Shizuku", "Kết nối", "shizuku ket noi", R.drawable.ic_nav_device) { openShizuku() })
+        out.add(Cmd("Gaming Audio Studio", "Trang Âm thanh · DTS, EQ, preset", "am thanh audio dts equalizer eq preset", R.drawable.ic_nav_audio) { goPage(5) })
+        out.add(Cmd("Làm mới trạng thái DTS", "Đọc lại DTS từ hệ thống", "lam moi dts refresh am thanh", R.drawable.ic_nav_audio) { AudioStudio.refresh(this) { ok -> toast(if (ok) "Đã đọc lại DTS" else "⚠ Chưa đọc được DTS") } })
+        out.add(Cmd("Chạy chẩn đoán âm thanh", "Kiểm tra DTS, quyền, route, EQ", "chan doan am thanh dts diagnostics", R.drawable.ic_nav_audio) { goPage(5); AudioStudio.runDiagnostics(this) })
         out.add(Cmd("Tùy chỉnh trang Tổng quan", "Ẩn/hiện, đổi thứ tự card", "tuy chinh dashboard tong quan an hien", R.drawable.ic_sliders) { customizeSheet() })
         out.add(Cmd("Chi tiết thiết bị", "Thông số máy", "chi tiet thiet bi thong so device", R.drawable.ic_nav_device) {
             openSheet("Chi tiết thiết bị", { null }, true) { detailContent() }

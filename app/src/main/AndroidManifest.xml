@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Gaming Audio Studio: quyền DTS (protection level normal, tự được cấp khi cài) -->
+    <uses-permission android:name="com.dts.permission.DTS_EFFECT" />
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -14,6 +16,8 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Cho phép thấy DTS Ultra và receiver của nó (package visibility, Android 11+) -->
+        <package android:name="com.dts.dtsxultra" />
     </queries>
 
     <application
